@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WiX v5 per-machine installer for Nocturne (DesktopTooling.Nocturne). -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Nocturne"
+           Manufacturer="Desktop-Tooling"
+           Version="$(Version)"
+           UpgradeCode="E4A7B2C1-9D38-4F52-B106-7C3E8A4D2F91"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Nocturne is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/Desktop-Tooling/nocturne" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Desktop-Tooling/nocturne/issues" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Nocturne">
+        <Component Id="NocturneExe">
+          <File Id="NocturneExeFile" Source="$(BinDir)\nocturne.exe" KeyPath="yes" />
+        </Component>
+        <?if $(var.HasFreetype) = "1" ?>
+        <Component Id="FreetypeDll">
+          <File Id="FreetypeDllFile" Source="$(BinDir)\libfreetype-6.dll" KeyPath="yes" />
+        </Component>
+        <?endif?>
+        <Component Id="LicenseFile">
+          <File Id="LicenseTxt" Source="LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Nocturne">
+        <Component Id="StartMenuShortcut" Guid="7F2C9A4B-5E10-4D63-8A9E-1B3C5D7E9F02">
+          <Shortcut Id="NocturneStartMenuShortcut"
+                    Name="Nocturne"
+                    Description="Desktop sun-moon cycle and night-progress widget"
+                    Target="[INSTALLFOLDER]nocturne.exe"
+                    WorkingDirectory="INSTALLFOLDER" />
+          <RemoveFolder Id="CleanStartMenuFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
+          <RegistryValue Root="HKLM"
+                         Key="Software\Desktop-Tooling\Nocturne"
+                         Name="Installed"
+                         Type="integer"
+                         Value="1"
+                         KeyPath="yes" />
+        </Component>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Nocturne" Level="1">
+      <ComponentRef Id="NocturneExe" />
+      <?if $(var.HasFreetype) = "1" ?>
+      <ComponentRef Id="FreetypeDll" />
+      <?endif?>
+      <ComponentRef Id="LicenseFile" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+</Wix>

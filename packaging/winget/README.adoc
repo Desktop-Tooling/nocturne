@@ -1,0 +1,17 @@
+= WinGet packaging (`DesktopTooling.Nocturne`)
+
+Nocturne publishes a per-machine WiX v5 MSI installer (`nocturne-<ver>-windows-x64.msi`) on every `v*` GitHub release tag via link:../../.github/workflows/release.yml[`.github/workflows/release.yml`].
+
+== One-time bootstrap in `microsoft/winget-pkgs`
+
+`vedantmgoyal9/winget-releaser` automatically opens a version-bump PR on `microsoft/winget-pkgs` for every `v*` release tag *after* the initial `DesktopTooling.Nocturne` package exists in `microsoft/winget-pkgs`:
+
+. Tag and push the first release (for example `git tag v0.1.0 && git push origin v0.1.0`) so GitHub Actions publishes the MSI installer and `SHA256SUMS.txt`.
+. Fill in the MSI SHA-256 hash in `DesktopTooling.Nocturne.installer.yaml` (or generate the manifests directly with `wingetcreate new`) and submit the initial PR to `microsoft/winget-pkgs` under `manifests/d/DesktopTooling/Nocturne/<version>/`:
++
+[source,powershell]
+----
+winget validate --manifest packaging\winget
+wingetcreate submit packaging\winget --token $env:WINGET_TOKEN
+----
+. `WINGET_TOKEN` is configured at the `Desktop-Tooling` organization level and is inherited automatically by public repos (such as `Desktop-Tooling/nocturne`). Every subsequent `v*` tag submits to `microsoft/winget-pkgs` automatically via `.github/workflows/release.yml` (or on demand via `.github/workflows/winget.yml`). (Note: on GitHub Free org plans, org-level secrets only work for public repos; private repos need a repo-level `WINGET_TOKEN`.)

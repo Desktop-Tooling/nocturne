@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: DesktopTooling.Nocturne
+PackageVersion: 0.1.0
+PackageLocale: en-US
+Publisher: Desktop-Tooling
+PublisherUrl: https://github.com/Desktop-Tooling
+PublisherSupportUrl: https://github.com/Desktop-Tooling/nocturne/issues
+PackageName: Nocturne
+PackageUrl: https://github.com/Desktop-Tooling/nocturne
+License: MIT
+LicenseUrl: https://github.com/Desktop-Tooling/nocturne/blob/main/LICENSE
+ShortDescription: Desktop sun-moon cycle and night-progress widget built with D and dlangui.
+Description: >-
+  Nocturne is a resizable, borderless desktop widget that visualizes the solar
+  day-night cycle and tracks how much of your night has elapsed and remains,
+  independent of Daylight Saving Time shifts.
+Moniker: nocturne
+Tags:
+  - desktop-widget
+  - sun-moon
+  - circadian
+  - sleep
+  - clock
+  - dlang
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
