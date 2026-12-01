@@ -8,34 +8,37 @@ ifdef::env-github[]
 ++++
 <a id="readme-top"></a>
 <div align="center">
-<a href="https://github.com/AMDphreak/orbris/graphs/contributors"><img src="https://img.shields.io/github/contributors/AMDphreak/orbris.svg?style=for-the-badge" alt="Contributors"></a>
-<a href="https://github.com/AMDphreak/orbris/network/members"><img src="https://img.shields.io/github/forks/AMDphreak/orbris.svg?style=for-the-badge" alt="Forks"></a>
-<a href="https://github.com/AMDphreak/orbris/stargazers"><img src="https://img.shields.io/github/stars/AMDphreak/orbris.svg?style=for-the-badge" alt="Stars"></a>
-<a href="https://github.com/AMDphreak/orbris/issues"><img src="https://img.shields.io/github/issues/AMDphreak/orbris.svg?style=for-the-badge" alt="Issues"></a>
+<a href="https://github.com/Desktop-Tooling/nocturne/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Desktop-Tooling/nocturne/ci.yml?style=for-the-badge&label=CI" alt="CI"></a>
+<a href="https://github.com/Desktop-Tooling/nocturne/releases"><img src="https://img.shields.io/github/v/release/Desktop-Tooling/nocturne?style=for-the-badge" alt="Release"></a>
+<a href="https://github.com/Desktop-Tooling/nocturne/blob/main/LICENSE"><img src="https://img.shields.io/github/license/Desktop-Tooling/nocturne?style=for-the-badge" alt="License"></a>
+<a href="https://github.com/Desktop-Tooling/nocturne/issues"><img src="https://img.shields.io/github/issues/Desktop-Tooling/nocturne.svg?style=for-the-badge" alt="Issues"></a>
 <br />
-<h3 align="center">Solstice (orbris)</h3>
+<h3 align="center">Nocturne</h3>
 <p align="center">
-A widget-style sun-moon cycle tracker built with D and dlangui.<br />
-<a href="https://github.com/AMDphreak/orbris/issues">Report Bug</a>
+A desktop sun-moon cycle and night-progress widget built with D and dlangui.<br />
+<a href="https://github.com/Desktop-Tooling/nocturne/releases">Downloads</a>
 &middot;
-<a href="https://github.com/AMDphreak/orbris/issues">Request Feature</a>
+<a href="https://github.com/Desktop-Tooling/nocturne/issues">Report Bug</a>
+&middot;
+<a href="https://github.com/Desktop-Tooling/nocturne/issues">Request Feature</a>
 </p>
 </div>
 ++++
 endif::[]
 
 ifndef::env-github[]
-image:https://img.shields.io/github/contributors/AMDphreak/orbris.svg?style=for-the-badge[Contributors,link=https://github.com/AMDphreak/orbris/graphs/contributors]
-image:https://img.shields.io/github/forks/AMDphreak/orbris.svg?style=for-the-badge[Forks,link=https://github.com/AMDphreak/orbris/network/members]
-image:https://img.shields.io/github/stars/AMDphreak/orbris.svg?style=for-the-badge[Stars,link=https://github.com/AMDphreak/orbris/stargazers]
-image:https://img.shields.io/github/issues/AMDphreak/orbris.svg?style=for-the-badge[Issues,link=https://github.com/AMDphreak/orbris/issues]
+image:https://img.shields.io/github/actions/workflow/status/Desktop-Tooling/nocturne/ci.yml?style=for-the-badge&label=CI[CI,link=https://github.com/Desktop-Tooling/nocturne/actions/workflows/ci.yml]
+image:https://img.shields.io/github/v/release/Desktop-Tooling/nocturne?style=for-the-badge[Release,link=https://github.com/Desktop-Tooling/nocturne/releases]
+image:https://img.shields.io/github/license/Desktop-Tooling/nocturne?style=for-the-badge[License,link=https://github.com/Desktop-Tooling/nocturne/blob/main/LICENSE]
+image:https://img.shields.io/github/issues/Desktop-Tooling/nocturne.svg?style=for-the-badge[Issues,link=https://github.com/Desktop-Tooling/nocturne/issues]
 
-= Solstice (orbris)
+= Nocturne
 
-A widget-style sun-moon cycle tracker built with D and dlangui.
+A desktop sun-moon cycle and night-progress widget built with D and dlangui.
 
-link:https://github.com/AMDphreak/orbris/issues[Report Bug] ·
-link:https://github.com/AMDphreak/orbris/issues[Request Feature]
+link:https://github.com/Desktop-Tooling/nocturne/releases[Downloads] ·
+link:https://github.com/Desktop-Tooling/nocturne/issues[Report Bug] ·
+link:https://github.com/Desktop-Tooling/nocturne/issues[Request Feature]
 endif::[]
 
 
@@ -50,39 +53,73 @@ toc::[]
 
 == About The Project
 
-A widget-style sun-moon cycle tracker built with D and dlangui.
+Nocturne is a resizable, borderless desktop widget that visualizes the 24-hour sun-moon cycle at your coordinates and tracks how much of your night has elapsed and remains until sunrise—independent of Daylight Saving Time shifts.
 
 link:#readme-top[back to top]
 
 == Features
 
-* Resizable vector graphic of the sun-moon cycle.
-* Temporal position indicator based on time and location.
-* Hidden settings menu (top right toggle).
-* Toggleable location display.
+* Resizable vector-style 24-hour sun-moon cycle indicator.
+* Highlighted night arc (sunset to sunrise) with live elapsed percentage and remaining hours/minutes readout.
+* Timezone-aware solar calculations invariant to Daylight Saving Time.
+* Collapsible settings menu (top-right gear icon) for latitude, longitude, and location label visibility.
+* Draggable borderless desktop widget window.
 
 link:#readme-top[back to top]
 
 == Installation
 
-Depends on `dub` and `dlangui`.
+=== Windows (WinGet)
 
-link:#readme-top[back to top]
-
-== Usage
+Once the initial manifest is published to `microsoft/winget-pkgs`:
 
 [source,powershell]
 ----
-dub run
+winget install DesktopTooling.Nocturne
 ----
+
+=== Windows (MSI Installer & Portable Zip)
+
+Download `nocturne-<version>-windows-x64.msi` (or the portable `.zip`) from the link:https://github.com/Desktop-Tooling/nocturne/releases[GitHub Releases] page.
+The MSI is currently unsigned; if Windows SmartScreen prompts, choose *More info* -> *Run anyway*.
+
+=== Linux & macOS
+
+Download the release `.tar.gz` archive for your architecture from link:https://github.com/Desktop-Tooling/nocturne/releases[GitHub Releases] (requires SDL2 and FreeType runtime libraries), or build from source.
+
+=== Build from Source
+
+Requires a D compiler (`ldc2` or `dmd`) and `dub`:
+
+[source,powershell]
+----
+dub test
+dub build --build=release
+.\bin\nocturne.exe
+----
+
+To build the Windows MSI locally (requires the .NET SDK and WiX Toolset v5):
+
+[source,powershell]
+----
+dotnet tool install --global wix --version 5.0.2
+.\installer\build-msi.ps1
+----
+
+link:#readme-top[back to top]
+
+== Changelog
+
+See link:CHANGELOG.adoc[CHANGELOG.adoc].
 
 link:#readme-top[back to top]
 
 == Contact
 
-Ryan Johnson — link:https://twitter.com/amdphreak[@amdphreak]
+Ryan Johnson — link:https://github.com/AMDphreak[@AMDphreak]
 
-* Project: https://github.com/AMDphreak/orbris
+* Project: https://github.com/Desktop-Tooling/nocturne
+* Organization: https://github.com/Desktop-Tooling
 * Site: https://ryanjohnson.dev
 
 link:#readme-top[back to top]

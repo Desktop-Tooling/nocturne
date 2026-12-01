@@ -1,0 +1,22 @@
+= Changelog
+:toc:
+:toclevels: 3
+
+All notable functional changes to Nocturne are documented here.
+
+== 2026-12-01
+
+=== Rename to Nocturne, MSI installer, and release CI
+
+* Renamed the repository and application from `solstice` / `orbris` to **Nocturne** and moved it to `Desktop-Tooling/nocturne`.
+* Added timezone-aware solar calculations (`source/solar.d`) with unit tests so elapsed and remaining night durations stay accurate across longitudes and invariant to Daylight Saving Time.
+* Added a version readout in Settings and a close button to the borderless widget header.
+* Added a WiX v5 Windows MSI installer (`installer/nocturne.wxs`), WinGet manifest templates (`packaging/winget/`), and GitHub Actions CI, Release, and WinGet publishing workflows.
+* Switched repository license to MIT and adopted an allow-list `.gitignore`.
+
+== 2026-03-02
+
+=== Night progress visualization and initial widget
+
+* Created the resizable, borderless D + `dlangui` sun-moon cycle desktop widget with a collapsible location settings menu.
+* Added night arc highlighting, percentage of night elapsed, and remaining night countdown until sunrise.

@@ -1,12 +1,35 @@
 {
-  "name": "solstice",
-  "description": "Widget-style sun-moon cycle app",
+  "name": "nocturne",
+  "description": "Desktop sun-moon cycle and night-progress widget",
+  "authors": [
+    "Ryan Johnson"
+  ],
+  "license": "MIT",
+  "targetType": "executable",
+  "targetName": "nocturne",
+  "targetPath": "bin",
+  "stringImportPaths": [
+    "views"
+  ],
   "dependencies": {
     "dlangui": "~>0.10.8"
   },
-  "targetType": "executable",
-  "authors": [
-    "rjamd"
-  ],
-  "license": "proprietary"
+  "configurations": [
+    {
+      "name": "application",
+      "targetType": "executable",
+      "mainSourceFile": "source/app.d"
+    },
+    {
+      "name": "unittest",
+      "targetType": "executable",
+      "targetName": "nocturne-test",
+      "dflags": [
+        "-main"
+      ],
+      "excludedSourceFiles": [
+        "source/app.d"
+      ]
+    }
+  ]
 }

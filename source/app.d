@@ -1,38 +1,15 @@
 import dlangui;
-import std.datetime;
-import std.math;
+import solar;
+import std.algorithm : min;
 import std.conv : to;
-import std.algorithm;
+import std.datetime : Clock, Date;
+import std.math : cos, PI, sin;
+import std.string : strip;
 
 mixin APP_ENTRY_POINT;
 
-/// Simple solar position calculator
-struct SolarResult
-{
-	double sunrise; // hours from midnight
-	double sunset; // hours from midnight
-	double declination;
-}
-
-SolarResult calculateSolar(double lat, double lon, Date date)
-{
-	int dayOfYear = date.dayOfYear;
-	double decl = 23.45 * sin((360.0 / 365.0 * (dayOfYear - 81)) * PI / 180.0);
-	double latRad = lat * PI / 180.0;
-	double declRad = decl * PI / 180.0;
-	double cosOmega = -tan(latRad) * tan(declRad);
-	double omega;
-	if (cosOmega <= -1)
-		omega = PI;
-	else if (cosOmega >= 1)
-		omega = 0;
-	else
-		omega = acos(cosOmega);
-	double omegaDegrees = omega * 180.0 / PI;
-	double halfDayHours = omegaDegrees / 15.0;
-	double solarNoon = 12.0 - (lon / 15.0);
-	return SolarResult(solarNoon - halfDayHours, solarNoon + halfDayHours, decl);
-}
+enum string APP_NAME = "Nocturne";
+enum string APP_VERSION = strip(import("version.txt"));
 
 class SunMoonWidget : Widget
 {
@@ -62,7 +39,9 @@ class SunMoonWidget : Widget
 
 		auto now = Clock.currTime();
 		double currentHour = now.hour + now.minute / 60.0 + now.second / 3600.0;
-		auto solar = calculateSolar(latitude, longitude, cast(Date) now);
+		double utcOffsetHours = now.utcOffset.total!"seconds" / 3600.0;
+		auto solarData = calculateSolar(latitude, longitude, cast(Date) now, utcOffsetHours);
+		auto progress = computeNightProgress(solarData, currentHour);
 
 		// Colors
 		uint colorSkyDay = 0xFF1E90FF;
@@ -72,7 +51,7 @@ class SunMoonWidget : Widget
 		uint colorSun = 0xFFFFD700;
 		uint colorMoon = 0xFFE6E6FA;
 
-		bool isDay = (currentHour >= solar.sunrise && currentHour <= solar.sunset);
+		bool isDay = progress.isDay;
 		uint bgColor = isDay ? colorSkyDay : colorSkyNight;
 		buf.drawEllipseF(centerX, centerY, radius, radius, 1, bgColor, bgColor);
 
@@ -81,36 +60,27 @@ class SunMoonWidget : Widget
 			return (h / 24.0) * 2.0 * PI - PI / 2.0;
 		}
 
-		// Draw Night Arc
-		// Night starts at sunset and ends at sunrise next day
-		double nightStartAng = hourToAngle(solar.sunset);
-		double nightEndAng = hourToAngle(solar.sunrise);
-
-		// Drawing segments for the night arc
-		for (double h = solar.sunset; h < 24.0; h += 0.1)
+		// Draw Night Arc (from sunset to sunrise)
+		if (!solarData.polarDay)
 		{
-			double ang1 = hourToAngle(h);
-			double ang2 = hourToAngle(h + 0.1);
-			int x1 = cast(int)(centerX + radius * cos(ang1));
-			int y1 = cast(int)(centerY + radius * sin(ang1));
-			int x2 = cast(int)(centerX + radius * cos(ang2));
-			int y2 = cast(int)(centerY + radius * sin(ang2));
-			uint color = (currentHour >= h && !isDay) ? colorNightConsumed : colorNightArc;
-			buf.drawLine(Point(x1, y1), Point(x2, y2), color);
-		}
-		for (double h = 0.0; h < solar.sunrise; h += 0.1)
-		{
-			double ang1 = hourToAngle(h);
-			double ang2 = hourToAngle(h + 0.1);
-			int x1 = cast(int)(centerX + radius * cos(ang1));
-			int y1 = cast(int)(centerY + radius * sin(ang1));
-			int x2 = cast(int)(centerX + radius * cos(ang2));
-			int y2 = cast(int)(centerY + radius * sin(ang2));
-			uint color = (currentHour >= h && !isDay) ? colorNightConsumed : colorNightArc;
-			buf.drawLine(Point(x1, y1), Point(x2, y2), color);
+			double span = solarData.polarNight ? 24.0 : progress.totalNightHours;
+			double startHour = solarData.polarNight ? 0.0 : solarData.sunset;
+			for (double offset = 0.0; offset < span; offset += 0.1)
+			{
+				double stepEnd = offset + 0.1 > span ? span : offset + 0.1;
+				double ang1 = hourToAngle(normalizeHour(startHour + offset));
+				double ang2 = hourToAngle(normalizeHour(startHour + stepEnd));
+				int x1 = cast(int)(centerX + radius * cos(ang1));
+				int y1 = cast(int)(centerY + radius * sin(ang1));
+				int x2 = cast(int)(centerX + radius * cos(ang2));
+				int y2 = cast(int)(centerY + radius * sin(ang2));
+				bool consumed = (!isDay && offset < progress.elapsedHours);
+				uint color = consumed ? colorNightConsumed : colorNightArc;
+				buf.drawLine(Point(x1, y1), Point(x2, y2), color);
+			}
 		}
 
-		// Markers
+		// 24-hour markers
 		for (int i = 0; i < 24; i++)
 		{
 			double ang = (i / 24.0) * 2.0 * PI - PI / 2.0;
@@ -124,16 +94,17 @@ class SunMoonWidget : Widget
 
 		// Sun & Moon
 		double sunAng = hourToAngle(currentHour);
-		int sunX = cast(int)(centerX + (radius - 50) * cos(sunAng));
-		int sunY = cast(int)(centerY + (radius - 50) * sin(sunAng));
+		int orbitR = radius > 55 ? radius - 50 : radius / 2;
+		int sunX = cast(int)(centerX + orbitR * cos(sunAng));
+		int sunY = cast(int)(centerY + orbitR * sin(sunAng));
 		if (isDay)
 			buf.drawEllipseF(sunX, sunY, 15, 15, 0, 0, colorSun);
 		else
 			buf.drawEllipseF(sunX, sunY, 8, 8, 0, 0, 0xFF333300);
 
 		double moonAng = sunAng + PI;
-		int moonX = cast(int)(centerX + (radius - 50) * cos(moonAng));
-		int moonY = cast(int)(centerY + (radius - 50) * sin(moonAng));
+		int moonX = cast(int)(centerX + orbitR * cos(moonAng));
+		int moonY = cast(int)(centerY + orbitR * sin(moonAng));
 		buf.drawEllipseF(moonX, moonY, 12, 12, 0, 0, colorMoon);
 
 		// Current Time Indicator
@@ -143,17 +114,6 @@ class SunMoonWidget : Widget
 		buf.drawLine(Point(centerX, centerY), Point(indX, indY), 0xFFFF4500);
 		buf.drawEllipseF(indX, indY, 6, 6, 0, 0, 0xFFFF4500);
 
-		// Night Stats
-		double totalNight = (24.0 - solar.sunset) + solar.sunrise;
-		double nightElapsed = 0;
-		if (!isDay)
-		{
-			if (currentHour >= solar.sunset)
-				nightElapsed = currentHour - solar.sunset;
-			else
-				nightElapsed = (24.0 - solar.sunset) + currentHour;
-		}
-
 		FontRef fnt = font;
 		if (fnt.isNull)
 			fnt = FontManager.instance.getFont(14, FontWeight.Normal, false, FontFamily.SansSerif, "Arial");
@@ -162,12 +122,13 @@ class SunMoonWidget : Widget
 		if (!isDay)
 		{
 			dstring progressStr = ("Night Progress: " ~ to!string(
-					cast(int)(100.0 * nightElapsed / totalNight)) ~ "%").to!dstring;
+					cast(int) progress.percentConsumed) ~ "%").to!dstring;
 			fnt.drawText(buf, centerX - 55, ty, progressStr, 0xFFFFFFFF);
 			ty += 20;
-			dstring remStr = ("Remaining: " ~ to!string(cast(int)(
-					totalNight - nightElapsed)) ~ "h " ~ to!string(
-					cast(int)(((totalNight - nightElapsed) % 1.0) * 60.0)) ~ "m").to!dstring;
+			int remH = cast(int) progress.remainingHours;
+			int remM = cast(int)((progress.remainingHours - remH) * 60.0);
+			dstring remStr = ("Remaining: " ~ to!string(remH) ~ "h " ~ to!string(remM) ~ "m")
+				.to!dstring;
 			fnt.drawText(buf, centerX - 55, ty, remStr, 0xFFAAAAFF);
 		}
 		else
@@ -205,13 +166,23 @@ class MainView : VerticalLayout
 
 		auto settingsBtn = new Button("settings_btn", "⚙"d);
 		settingsBtn.styleId = "BUTTON_TRANSPARENT";
-		settingsBtn.layoutWidth(32).layoutHeight(32).margins(Rect(5, 5, 5, 5));
+		settingsBtn.layoutWidth(32).layoutHeight(32).margins(Rect(5, 5, 2, 5));
 		settingsBtn.click = delegate(Widget w) {
 			_settingsPanel.visibility = (_settingsPanel.visibility == Visibility.Visible) ? Visibility.Gone
 				: Visibility.Visible;
 			return true;
 		};
 		header.addChild(settingsBtn);
+
+		auto closeBtn = new Button("close_btn", "×"d);
+		closeBtn.styleId = "BUTTON_TRANSPARENT";
+		closeBtn.layoutWidth(32).layoutHeight(32).margins(Rect(2, 5, 5, 5));
+		closeBtn.click = delegate(Widget w) {
+			if (window)
+				window.close();
+			return true;
+		};
+		header.addChild(closeBtn);
 		addChild(header);
 
 		_settingsPanel = new ScrollWidget("settings_panel");
@@ -222,6 +193,8 @@ class MainView : VerticalLayout
 		auto settingsContent = new VerticalLayout();
 		settingsContent.addChild(new TextWidget(null, "Settings"d)
 				.textColor(0xFFFFFFFF).fontSize(18));
+		settingsContent.addChild(new TextWidget(null,
+				(APP_NAME ~ " v" ~ APP_VERSION).to!dstring).textColor(0xFF888888).fontSize(12));
 		settingsContent.addChild(new TextWidget(null, "Latitude:"d).textColor(0xFFCCCCCC));
 		_latEdit = new EditLine("lat_edit", "51.5074"d);
 		settingsContent.addChild(_latEdit);
@@ -287,8 +260,8 @@ class MainView : VerticalLayout
 
 extern (C) int UIAppMain(string[] args)
 {
-	Window window = Platform.instance.createWindow("Solstice Widget"d, null, WindowFlag.Resizable | WindowFlag
-			.Borderless, 350, 420);
+	Window window = Platform.instance.createWindow("Nocturne"d, null,
+			WindowFlag.Resizable | WindowFlag.Borderless, 350, 420);
 	window.mainWidget = new MainView();
 	window.show();
 	return Platform.instance.enterMessageLoop();
