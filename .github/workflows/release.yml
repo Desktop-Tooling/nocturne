@@ -1,0 +1,194 @@
+# Tag v* (or Run workflow) to build Nocturne binaries and Windows MSI installers,
+# publish the GitHub Release with SHA256SUMS.txt, and submit updates to WinGet (DesktopTooling.Nocturne).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version stamp when not running from a tag (e.g. 0.1.0)
+        required: false
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.triplet }})
+    runs-on: ${{ matrix.runs_on }}
+    continue-on-error: ${{ matrix.allow_fail }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Release target pattern: desktop (2026) — windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64
+        include:
+          - triplet: windows-x64
+            runs_on: windows-latest
+            os: windows
+            arch: x64
+            allow_fail: false
+          - triplet: windows-arm64
+            runs_on: windows-11-arm
+            os: windows
+            arch: arm64
+            allow_fail: true
+          - triplet: linux-x64
+            runs_on: ubuntu-latest
+            os: linux
+            arch: x64
+            allow_fail: false
+          - triplet: linux-arm64
+            runs_on: ubuntu-24.04-arm
+            os: linux
+            arch: arm64
+            allow_fail: true
+          - triplet: macos-arm64
+            runs_on: macos-14
+            os: macos
+            arch: arm64
+            allow_fail: false
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux system dependencies
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zlib1g-dev
+
+      - name: Setup D compiler (LDC)
+        uses: dlang-community/setup-dlang@v2
+        with:
+          compiler: ldc-latest
+
+      - name: Stamp release version
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+          else
+            ver="${{ github.event.inputs.version }}"
+          fi
+          ver="${ver:-0.1.0}"
+          printf '%s\n' "$ver" > views/version.txt
+          echo "RELEASE_VERSION=$ver" >> "$GITHUB_ENV"
+          echo "Stamped version: $ver"
+
+      - name: Run unit tests
+        shell: bash
+        run: dub test --compiler="$DC"
+
+      - name: Build release binary
+        shell: bash
+        run: dub build --compiler="$DC" --build=release
+
+      - name: Package Windows portable zip and MSI installer
+        if: matrix.os == 'windows'
+        shell: pwsh
+        run: |
+          $ver = $env:RELEASE_VERSION
+          $triplet = "${{ matrix.triplet }}"
+          $arch = "${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          $stage = "dist/portable-stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "bin/nocturne.exe", "LICENSE", "README.adoc" $stage -Force
+          if (Test-Path "bin/libfreetype-6.dll") {
+            Copy-Item "bin/libfreetype-6.dll" $stage -Force
+          }
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/nocturne-$ver-$triplet.zip" -Force
+          Remove-Item -Recurse -Force $stage
+
+          dotnet tool install --global wix --version 5.0.2
+          ./installer/build-msi.ps1 -Version $ver -Arch $arch -BinDir "bin" -OutDir "dist"
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
+
+      - name: Package Unix tarball
+        if: matrix.os != 'windows'
+        shell: bash
+        run: |
+          ver="$RELEASE_VERSION"
+          mkdir -p dist
+          tar -czf "dist/nocturne-${ver}-${{ matrix.triplet }}.tar.gz" -C bin nocturne -C .. LICENSE README.adoc
+          ls -lh dist
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: nocturne-${{ matrix.triplet }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nocturne-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Attach assets to GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          name: Nocturne ${{ github.ref_name }}
+          body: |
+            See [CHANGELOG.adoc](https://github.com/Desktop-Tooling/nocturne/blob/${{ github.ref_name }}/CHANGELOG.adoc).
+
+            - **Windows (MSI):** Run `nocturne-<version>-windows-x64.msi` (installs to Program Files with a Start Menu shortcut). The MSI is currently unsigned; if SmartScreen prompts, choose **More info → Run anyway**.
+            - **Windows (WinGet):** `winget install DesktopTooling.Nocturne` (available once the initial manifest PR is merged into `microsoft/winget-pkgs`).
+            - **Windows (Portable):** Extract `nocturne-<version>-windows-x64.zip` and run `nocturne.exe`.
+            - **Linux / macOS:** Extract the `.tar.gz` archive for your architecture (requires SDL2 and FreeType runtime libraries).
+            - **Verification:** `SHA256SUMS.txt` covers every release asset.
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+  winget:
+    name: Submit to WinGet (DesktopTooling.Nocturne)
+    needs: publish
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check WinGet token and initial package status
+        id: gate
+        run: |
+          set -euo pipefail
+          if [ -z "${WINGET_TOKEN:-}" ]; then
+            echo "::warning::WINGET_TOKEN org secret is not available (on GitHub Free, org secrets only apply to public repos). Skipping winget-pkgs submission."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! gh api repos/microsoft/winget-pkgs/contents/manifests/d/DesktopTooling/Nocturne >/dev/null 2>&1; then
+            echo "::notice::DesktopTooling.Nocturne does not yet exist in microsoft/winget-pkgs. Complete the one-time initial submission per packaging/winget/README.adoc; subsequent tags will submit automatically."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Submit new version to microsoft/winget-pkgs
+        if: steps.gate.outputs.ready == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: DesktopTooling.Nocturne
+          installers-regex: '^nocturne-.*-windows-x64\.msi$'
+          token: ${{ secrets.WINGET_TOKEN }}
+          fork-user: AMDphreak

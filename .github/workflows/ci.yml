@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-14]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zlib1g-dev
+
+      - name: Setup D compiler (LDC)
+        uses: dlang-community/setup-dlang@v2
+        with:
+          compiler: ldc-latest
+
+      - name: Run unit tests
+        shell: bash
+        run: dub test --compiler="$DC"
+
+      - name: Build debug
+        shell: bash
+        run: dub build --compiler="$DC" --build=debug
+
+      - name: Build release
+        shell: bash
+        run: dub build --compiler="$DC" --build=release
+
+  verify-msi:
+    name: Verify Windows MSI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup D compiler (LDC)
+        uses: dlang-community/setup-dlang@v2
+        with:
+          compiler: ldc-latest
+
+      - name: Build release binary
+        shell: pwsh
+        run: dub build --compiler="$env:DC" --build=release
+
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Build MSI installer (artifact-free verification)
+        shell: pwsh
+        run: |
+          ./installer/build-msi.ps1 -Version "0.1.0" -Arch x64
+          Get-Item dist/nocturne-0.1.0-windows-x64.msi | Format-List Name, Length
