@@ -11,6 +11,11 @@ Installers:
     Scope: machine
     InstallerType: wix
     InstallerUrl: https://github.com/Desktop-Tooling/nocturne/releases/download/v0.1.0/nocturne-0.1.0-windows-x64.msi
-    InstallerSha256: REPLACE_WITH_MSI_SHA256
+    InstallerSha256: 9F124FB14DD2797EDACBDB5C1089449F785E920E2E925113FA6659578B637EC8
+  - Architecture: arm64
+    Scope: machine
+    InstallerType: wix
+    InstallerUrl: https://github.com/Desktop-Tooling/nocturne/releases/download/v0.1.0/nocturne-0.1.0-windows-arm64.msi
+    InstallerSha256: 6088CD944C74BE044537808F1AF65579E2218BB4BC9B546DF464515D65E4C3BD
 ManifestType: installer
 ManifestVersion: 1.6.0

@@ -49,7 +49,7 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: DesktopTooling.Nocturne
-          installers-regex: '^nocturne-.*-windows-x64\.msi$'
+          installers-regex: '^nocturne-.*-windows-(x64|arm64)\.msi$'
           release-tag: ${{ steps.gate.outputs.tag }}
           token: ${{ secrets.WINGET_TOKEN }}
           fork-user: AMDphreak
