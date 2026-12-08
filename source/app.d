@@ -1,9 +1,11 @@
+import app_essentials;
 import dlangui;
 import solar;
 import std.algorithm : min;
 import std.conv : to;
 import std.datetime : Clock, Date;
 import std.math : cos, PI, sin;
+import std.process : browse;
 import std.string : strip;
 
 mixin APP_ENTRY_POINT;
@@ -154,6 +156,27 @@ class MainView : VerticalLayout
 	private CheckBox _showLocCheck;
 	private int _dragStartX;
 	private int _dragStartY;
+	private AppEssentials _essentials;
+
+	AppEssentials ensureEssentials()
+	{
+		if (_essentials !is null)
+			return _essentials;
+		BuildInfo info;
+		info.appId = "nocturne";
+		info.appName = APP_NAME;
+		info.appVersion = APP_VERSION;
+		info.toolkit = "D + dlangui";
+		info.repoSlug = "Desktop-Tooling/nocturne";
+		info.wingetId = "DesktopTooling.Nocturne";
+		info.issuesUrl = "https://github.com/Desktop-Tooling/nocturne/issues";
+		_essentials = new AppEssentials(info, false);
+		_essentials.onRequestQuit = () {
+			if (window !is null)
+				window.close();
+		};
+		return _essentials;
+	}
 
 	this()
 	{
@@ -186,7 +209,7 @@ class MainView : VerticalLayout
 		addChild(header);
 
 		_settingsPanel = new ScrollWidget("settings_panel");
-		_settingsPanel.layoutWidth(FILL_PARENT).layoutHeight(WRAP_CONTENT)
+		_settingsPanel.layoutWidth(FILL_PARENT).layoutHeight(320)
 			.backgroundColor(0xFF1A1A1A).padding(10);
 		_settingsPanel.visibility = Visibility.Gone;
 
@@ -221,6 +244,86 @@ class MainView : VerticalLayout
 			return true;
 		};
 		settingsContent.addChild(applyBtn);
+
+		// Standardized 3-section Updates & Diagnostics
+		auto mgr = ensureEssentials();
+		auto snap = mgr.snapshot();
+
+		settingsContent.addChild(new TextWidget(null, "Version & Updates"d)
+				.textColor(0xFFFFFFFF).fontSize(15).margins(Rect(0, 14, 0, 4)));
+		settingsContent.addChild(new TextWidget(null,
+				to!dstring("v" ~ snap.currentVersion ~ "  |  build " ~ snap.buildId ~ "  |  " ~ snap.installChannel))
+				.textColor(0xFFCCCCCC).fontSize(11));
+		auto updStatus = new TextWidget(null, to!dstring(snap.statusMessage));
+		updStatus.textColor(0xFFAAAAAA).fontSize(10);
+		settingsContent.addChild(updStatus);
+
+		auto updRow = new HorizontalLayout();
+		auto checkUpdBtn = new Button("check_updates_btn", "Check for updates"d);
+		auto instUpdBtn = new Button("install_update_btn", "Install & restart"d);
+		instUpdBtn.enabled = snap.canApply;
+		checkUpdBtn.click = delegate(Widget) {
+			auto next = mgr.checkForUpdates();
+			updStatus.text = to!dstring(next.statusMessage);
+			instUpdBtn.enabled = next.canApply;
+			return true;
+		};
+		instUpdBtn.click = delegate(Widget) {
+			auto next = mgr.installUpdate();
+			updStatus.text = to!dstring(next.statusMessage);
+			return true;
+		};
+		updRow.addChild(checkUpdBtn);
+		updRow.addChild(instUpdBtn);
+		settingsContent.addChild(updRow);
+
+		auto autoUpdCb = new CheckBox("auto_update_check", "Check automatically on startup"d);
+		autoUpdCb.checked = snap.autoCheckEnabled;
+		autoUpdCb.textColor(0xFFCCCCCC);
+		autoUpdCb.click = delegate(Widget w) { mgr.setAutoCheck((cast(CheckBox) w).checked); return true; };
+		settingsContent.addChild(autoUpdCb);
+
+		settingsContent.addChild(new TextWidget(null, "Debug Information"d)
+				.textColor(0xFFFFFFFF).fontSize(15).margins(Rect(0, 12, 0, 4)));
+		auto dbgFeedback = new TextWidget(null, ""d);
+		dbgFeedback.textColor(0xFF88CCFF).fontSize(10);
+		auto dbgRow = new HorizontalLayout();
+		auto copyDbgBtn = new Button("copy_dbg_btn", "Copy debug info"d);
+		auto expDbgBtn = new Button("exp_dbg_btn", "Export debug dump..."d);
+		copyDbgBtn.click = delegate(Widget) {
+			const ok = mgr.copyDebugInfo();
+			dbgFeedback.text = ok ? "Copied debug info."d : "Clipboard unavailable."d;
+			return true;
+		};
+		expDbgBtn.click = delegate(Widget) {
+			auto p = mgr.exportDebugDumpFile();
+			dbgFeedback.text = to!dstring("Exported: " ~ p);
+			return true;
+		};
+		dbgRow.addChild(copyDbgBtn);
+		dbgRow.addChild(expDbgBtn);
+		settingsContent.addChild(dbgRow);
+		settingsContent.addChild(dbgFeedback);
+
+		settingsContent.addChild(new TextWidget(null, "Application Logs"d)
+				.textColor(0xFFFFFFFF).fontSize(15).margins(Rect(0, 12, 0, 4)));
+		settingsContent.addChild(new TextWidget(null, to!dstring("Log: " ~ snap.logFilePath))
+				.textColor(0xFFAAAAAA).fontSize(10));
+		auto logRow = new HorizontalLayout();
+		auto openLogBtn = new Button("open_log_btn", "Open log file"d);
+		auto openLogsDirBtn = new Button("open_logs_dir_btn", "Open logs folder"d);
+		openLogBtn.click = delegate(Widget) { mgr.openLogFile(); return true; };
+		openLogsDirBtn.click = delegate(Widget) { mgr.openLogsFolder(); return true; };
+		logRow.addChild(openLogBtn);
+		logRow.addChild(openLogsDirBtn);
+		settingsContent.addChild(logRow);
+
+		auto verbLogCb = new CheckBox("verbose_log_check", "Debug logging (verbose)"d);
+		verbLogCb.checked = snap.verboseLogging;
+		verbLogCb.textColor(0xFFCCCCCC);
+		verbLogCb.click = delegate(Widget w) { mgr.setVerboseLogging((cast(CheckBox) w).checked); return true; };
+		settingsContent.addChild(verbLogCb);
+
 		_settingsPanel.contentWidget = settingsContent;
 		addChild(_settingsPanel);
 
@@ -261,7 +364,7 @@ class MainView : VerticalLayout
 extern (C) int UIAppMain(string[] args)
 {
 	Window window = Platform.instance.createWindow("Nocturne"d, null,
-			WindowFlag.Resizable | WindowFlag.Borderless, 350, 420);
+			WindowFlag.Resizable | WindowFlag.Borderless, 440, 560);
 	window.mainWidget = new MainView();
 	window.show();
 	return Platform.instance.enterMessageLoop();

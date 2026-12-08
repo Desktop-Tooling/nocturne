@@ -139,9 +139,23 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
-        working-directory: dist
-        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Checkout app-essentials
+        uses: actions/checkout@v7
+        with:
+          repository: dev-centr/app-essentials
+          path: app-essentials
+
+      - name: Generate update feed and SHA256SUMS.txt
+        shell: bash
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          node app-essentials/scripts/emit-update-feed.mjs \
+            --app-id nocturne \
+            --version "$ver" \
+            --repo Desktop-Tooling/nocturne \
+            --artifacts-dir dist \
+            --out-dir dist
+          cat dist/SHA256SUMS.txt
 
       - name: Attach assets to GitHub Release
         uses: softprops/action-gh-release@v3

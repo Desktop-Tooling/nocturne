@@ -4,6 +4,12 @@
 
 All notable functional changes to Nocturne are documented here.
 
+== 2026-12-07
+
+=== Standardized Updates & Diagnostics settings
+
+* Integrated `app-essentials` into the expandable Settings panel with three standardized sections (`Version & Updates`, `Debug Information`, `Application Logs`) covering SHA-256 verified self-update, rotating logs, redacted debug info clipboard copy/dump export, and external log openers, plus `latest.json` (`devcentr.update-feed/v1`) feed generation in `.github/workflows/release.yml`.
+
 == 2026-12-01
 
 === Rename to Nocturne, MSI installer, and release CI
