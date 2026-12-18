@@ -2,6 +2,8 @@
 :toc:
 :toclevels: 3
 
+See also the link:https://desktop-tooling.github.io/docs/home/changelog/[Desktop Tooling Docs Hub Changelog].
+
 All notable functional changes to Nocturne are documented here.
 
 == 2026-12-07
